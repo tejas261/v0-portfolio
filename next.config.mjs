@@ -7,6 +7,9 @@ const nextConfig = {
     unoptimized: true,
   },
   output: "standalone",
+  outputFileTracingIncludes: {
+    "/api/**": ["./.agent/**"],
+  },
   experimental: {
     webpackMemoryOptimizations: true,
   },
