@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { rebuildIndex } from "@/lib/agent/indexer";
 
 export const runtime = "nodejs";
 
@@ -129,10 +130,19 @@ export async function POST(req: NextRequest) {
 
     await replaceResume(buffer);
 
+    let indexedChunks: number | undefined;
+    try {
+      const chunks = await rebuildIndex();
+      indexedChunks = chunks.length;
+    } catch (err) {
+      console.error("Agent index rebuild after resume upload failed:", err);
+    }
+
     return NextResponse.json({
       ok: true,
       path: "/resume.pdf",
       bytes: buffer.length,
+      indexedChunks,
       updatedAt: new Date().toISOString(),
     });
   } catch (err: unknown) {

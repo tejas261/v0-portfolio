@@ -1,13 +1,25 @@
-import OpenAI from "openai";
-
-const MODEL = process.env.OPENAI_EMBEDDING_MODEL || "text-embedding-3-small";
-
-export async function embedTexts(texts: string[]): Promise<number[][]> {
-  const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  // OpenAI embeddings API supports batching multiple inputs
-  const res = await openai.embeddings.create({ model: MODEL, input: texts });
-  // Each data.item.embedding is a number[]
-  return res.data.map((d) => d.embedding as number[]);
+export async function embedWithMistral(texts: string[]): Promise<number[][]> {
+  const apiKey = process.env.MISTRAL_API_KEY;
+  if (!apiKey) throw new Error("Missing MISTRAL_API_KEY in environment");
+  const model = process.env.MISTRAL_EMBED_MODEL || "mistral-embed";
+  const res = await fetch("https://api.mistral.ai/v1/embeddings", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({ model, input: texts }),
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Mistral Embeddings API error ${res.status}: ${errText}`);
+  }
+  const json: any = await res.json();
+  const vectors = json?.data?.map((d: any) => d.embedding);
+  if (!Array.isArray(vectors) || vectors.length !== texts.length) {
+    throw new Error("Invalid embeddings response from Mistral");
+  }
+  return vectors as number[][];
 }
 
 export function cosineSimilarity(a: number[], b: number[]) {

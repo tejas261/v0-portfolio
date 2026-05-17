@@ -1,7 +1,8 @@
 export type Chunk = {
   id: string;
   text: string;
-  embedding?: number[]; // OpenAI embedding vector
+  source?: string;
+  embedding?: number[];
 };
 
 let chunks: Chunk[] = [];

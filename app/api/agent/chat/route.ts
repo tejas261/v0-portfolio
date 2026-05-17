@@ -1,36 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getChunks, hasChunks, setChunks } from "@/lib/agent/state";
 import { loadChunksFromDisk, saveChunksToDisk } from "@/lib/agent/storage";
-import { cosineSimilarity } from "@/lib/agent/embeddings";
+import { cosineSimilarity, embedWithMistral } from "@/lib/agent/embeddings";
 
 export const runtime = "nodejs";
-
-// Use Mistral embeddings to avoid requiring OPENAI_API_KEY
-async function embedWithMistral(texts: string[]): Promise<number[][]> {
-  const apiKey = process.env.MISTRAL_API_KEY;
-  if (!apiKey) {
-    throw new Error("Missing MISTRAL_API_KEY in environment");
-  }
-  const model = process.env.MISTRAL_EMBED_MODEL || "mistral-embed";
-  const res = await fetch("https://api.mistral.ai/v1/embeddings", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({ model, input: texts }),
-  });
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Mistral Embeddings API error ${res.status}: ${errText}`);
-  }
-  const json: any = await res.json();
-  const vectors = json?.data?.map((d: any) => d.embedding);
-  if (!Array.isArray(vectors) || vectors.length !== texts.length) {
-    throw new Error("Invalid embeddings response from Mistral");
-  }
-  return vectors as number[][];
-}
 
 function scoreChunkKeyword(question: string, chunk: string): number {
   const qTokens = new Set(
@@ -58,7 +31,10 @@ export async function POST(req: NextRequest) {
     }
 
     const q = question.toLowerCase();
-    if (/\b(resume|cv)\b/.test(q) || /\b(link|download|pdf)\b/.test(q)) {
+    if (
+      /\b(resume|cv)\b/.test(q) &&
+      /\b(link|download|pdf|send|share|get)\b/.test(q)
+    ) {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       return NextResponse.json({
         answer: "Here you go — [Download my resume](/resume.pdf).",
@@ -84,34 +60,41 @@ export async function POST(req: NextRequest) {
 
     let chunks = getChunks();
 
-    // If embeddings are missing (e.g., old index), upgrade in place
     if (!chunks.some((c) => Array.isArray(c.embedding))) {
       const embs = await embedWithMistral(chunks.map((c) => c.text));
       chunks = chunks.map((c, i) => ({ ...c, embedding: embs[i] }));
       setChunks(chunks);
-      await saveChunksToDisk(chunks); // persist upgraded index
+      await saveChunksToDisk(chunks);
     }
 
-    let ranked: { text: string; s: number }[];
+    let ranked: { text: string; source?: string; s: number }[];
     const firstWithEmb = chunks.find((c) => Array.isArray(c.embedding));
     if (firstWithEmb && firstWithEmb.embedding) {
       const [qVec] = await embedWithMistral([question]);
       ranked = chunks
         .map((c) => ({
           text: c.text,
+          source: c.source,
           s: c.embedding ? cosineSimilarity(qVec, c.embedding) : 0,
         }))
         .sort((a, b) => b.s - a.s)
         .slice(0, 8);
     } else {
       ranked = chunks
-        .map((c) => ({ text: c.text, s: scoreChunkKeyword(question, c.text) }))
+        .map((c) => ({
+          text: c.text,
+          source: c.source,
+          s: scoreChunkKeyword(question, c.text),
+        }))
         .sort((a, b) => b.s - a.s)
         .slice(0, 8);
     }
 
     const context = ranked
-      .map((r, i) => `[[Chunk ${i + 1}]]\n${r.text}`)
+      .map((r, i) => {
+        const label = r.source ? `Source: ${r.source} — Chunk ${i + 1}` : `Chunk ${i + 1}`;
+        return `[[${label}]]\n${r.text}`;
+      })
       .join("\n\n");
 
     const apiKey = process.env.MISTRAL_API_KEY;
@@ -122,11 +105,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const prompt = `You are a helpful assistant answering questions about a resume/profile.
-Use only the provided context. If the answer isn't in the context, say you don't know. Respond in FPP as if you are the person answering the question. Do not include any words which sound like a text that an LLM has sent while answering the question. Don't get into too much detail. Answer in max 3-4 sentences. Answer straight to the point.
+    const systemPrompt = `You are Tejas M — a software engineer based in Bengaluru, India. You are answering questions on your personal portfolio website. Visitors may ask about your work experience, skills, education, projects, or interests.
 
-Question: ${question}
-\nContext:\n${context}`;
+Rules:
+- Answer in first person as Tejas.
+- Use only the provided context. If the answer isn't there, say you don't know.
+- Be concise — max 3-4 sentences.
+- Sound natural and conversational, not like an AI.
+- When relevant, mention specific technologies, projects, or companies from the context.`;
+
+    const userPrompt = `Question: ${question}\n\nContext:\n${context}`;
 
     const mistralRes = await fetch(
       "https://api.mistral.ai/v1/chat/completions",
@@ -139,11 +127,8 @@ Question: ${question}
         body: JSON.stringify({
           model: process.env.MISTRAL_CHAT_MODEL || "mistral-small-latest",
           messages: [
-            {
-              role: "system",
-              content: "You are a concise and accurate assistant.",
-            },
-            { role: "user", content: prompt },
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
           ],
           temperature: 0.5,
         }),

@@ -1,38 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { setChunks, type Chunk } from "@/lib/agent/state";
 import { readTextFromPath } from "@/lib/agent/text";
 import { saveChunksToDisk, getIndexPath } from "@/lib/agent/storage";
+import { embedWithMistral } from "@/lib/agent/embeddings";
 
 export const runtime = "nodejs";
-
-// Use Mistral embeddings to avoid requiring OPENAI_API_KEY
-async function embedWithMistral(texts: string[]): Promise<number[][]> {
-  const apiKey = process.env.MISTRAL_API_KEY;
-  if (!apiKey) {
-    throw new Error("Missing MISTRAL_API_KEY in environment");
-  }
-  const model = process.env.MISTRAL_EMBED_MODEL || "mistral-embed";
-  const res = await fetch("https://api.mistral.ai/v1/embeddings", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({ model, input: texts }),
-  });
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Mistral Embeddings API error ${res.status}: ${errText}`);
-  }
-  const json: any = await res.json();
-  const vectors = json?.data?.map((d: any) => d.embedding);
-  if (!Array.isArray(vectors) || vectors.length !== texts.length) {
-    throw new Error("Invalid embeddings response from Mistral");
-  }
-  return vectors as number[][];
-}
 
 type BuildBody =
   | { paths: string[] }
@@ -43,22 +18,22 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as BuildBody;
 
-    let combined = "";
+    const sections: { label: string; text: string }[] = [];
 
     if ("paths" in body && Array.isArray(body.paths)) {
       for (const p of body.paths) {
         const t = await readTextFromPath(p);
-        combined += `\n\n# Source: ${p}\n` + t;
+        sections.push({ label: path.basename(p), text: t });
       }
     } else if ("text" in body && typeof body.text === "string") {
-      combined = body.text;
+      sections.push({ label: "inline", text: body.text });
     } else if ("sources" in body && Array.isArray(body.sources)) {
       for (const s of body.sources) {
         if (s.text) {
-          combined += `\n\n` + s.text;
+          sections.push({ label: "inline", text: s.text });
         } else if (s.path) {
           const t = await readTextFromPath(s.path);
-          combined += `\n\n# Source: ${s.path}\n` + t;
+          sections.push({ label: path.basename(s.path), text: t });
         }
       }
     } else {
@@ -71,7 +46,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!combined.trim()) {
+    if (!sections.some((s) => s.text.trim())) {
       return NextResponse.json(
         { error: "No content to index" },
         { status: 400 }
@@ -83,15 +58,21 @@ export async function POST(req: NextRequest) {
       chunkOverlap: 120,
     });
 
-    const docs = await splitter.createDocuments([combined]);
-    const baseChunks: Chunk[] = docs.map((d) => ({
-      id: randomUUID(),
-      text: d.pageContent,
-    }));
+    const allChunks: Chunk[] = [];
+    for (const section of sections) {
+      if (!section.text.trim()) continue;
+      const docs = await splitter.createDocuments([section.text]);
+      for (const d of docs) {
+        allChunks.push({
+          id: randomUUID(),
+          text: d.pageContent,
+          source: section.label,
+        });
+      }
+    }
 
-    // Compute Mistral embeddings for all chunks
-    const embeddings = await embedWithMistral(baseChunks.map((c) => c.text));
-    const chunks: Chunk[] = baseChunks.map((c, i) => ({
+    const embeddings = await embedWithMistral(allChunks.map((c) => c.text));
+    const chunks: Chunk[] = allChunks.map((c, i) => ({
       ...c,
       embedding: embeddings[i],
     }));

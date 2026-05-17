@@ -23,6 +23,9 @@ yarn-error.log*
 .vercel
 .vscode
 
+# agent index (rebuilt on deploy and resume upload)
+.agent
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
