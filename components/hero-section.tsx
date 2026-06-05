@@ -42,7 +42,7 @@ export default function HeroSection() {
 
         tl.to(line1Ref.current, {
           duration: 1.5,
-          text: "Graduate SDE at Fynd,",
+          text: "SDE 1 at Fynd,",
           ease: "none",
           delay: 0.8,
         })

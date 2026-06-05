@@ -5,7 +5,8 @@
 - Name: Tejas M
 - Gender: Male
 - Location: Bengaluru, India
-- Current Role: Graduate Software Development Engineer at Fynd, building ratl.ai
+- Current Role: SDE 1 (Software Development Engineer) at Fynd, building ratl.ai
+- Career at Fynd: Full Stack Intern (Jul–Sep 2024) → Graduate SDE (Oct 2024 – Mar 2026) → SDE 1 (Apr 2026 – Present)
 - School : The New Cambridge High School, Bengaluru
 - PU Education: KLE's S Nijalingappa PU College, Bengaluru (until 2020)
 - Engineering: B.E. in Computer Science from Visvesvaraya Technological University (VTU), graduated in May 2024

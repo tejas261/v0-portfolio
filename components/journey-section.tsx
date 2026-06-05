@@ -35,10 +35,19 @@ const journeySteps = [
     title: "Graduate SDE",
     place: "Fynd",
     detail: "TypeScript, Node & MongoDB",
-    year: "Oct 2024-Present",
+    year: "Oct 2024-Mar 2026",
     emoji: "⚡",
     color: "from-gray-500 to-gray-600",
     bgColor: "bg-white/25",
+  },
+  {
+    title: "SDE 1",
+    place: "Fynd",
+    detail: "Next.js, Kafka & Microservices",
+    year: "Apr 2026-Present",
+    emoji: "🔥",
+    color: "from-gray-600 to-gray-700",
+    bgColor: "bg-white/30",
   },
 ];
 

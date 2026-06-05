@@ -11,7 +11,7 @@ const _syne = Syne({
 
 export const metadata: Metadata = {
   title: "Tejas M | Full Stack Developer • AI Engineer",
-  description: "Portfolio of Tejas M - Graduate SDE at Fynd",
+  description: "Portfolio of Tejas M - SDE 1 at Fynd",
   icons: {
     icon: [
       {
