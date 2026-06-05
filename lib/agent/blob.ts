@@ -1,4 +1,4 @@
-import { put, list, get } from "@vercel/blob";
+import { put, list } from "@vercel/blob";
 import type { Chunk } from "./state";
 
 const RESUME_PATHNAME = "resume.pdf";
@@ -49,8 +49,6 @@ export async function downloadResumeFromBlob(): Promise<Buffer | null> {
   }
 }
 
-// The index is private — only the server reads it, so it isn't exposed at a
-// guessable public URL like the resume is.
 export async function saveIndexToBlob(chunks: Chunk[]): Promise<void> {
   const payload = JSON.stringify({
     version: 1,
@@ -58,7 +56,7 @@ export async function saveIndexToBlob(chunks: Chunk[]): Promise<void> {
     chunks,
   });
   await put(INDEX_PATHNAME, payload, {
-    access: "private",
+    access: "public",
     addRandomSuffix: false,
     allowOverwrite: true,
     contentType: "application/json",
@@ -69,13 +67,12 @@ export async function saveIndexToBlob(chunks: Chunk[]): Promise<void> {
 export async function loadIndexFromBlob(): Promise<Chunk[] | null> {
   if (!hasBlob()) return null;
   try {
-    // useCache: false so an updated index isn't masked by a stale CDN copy.
-    const result = await get(INDEX_PATHNAME, {
-      access: "private",
-      useCache: false,
-    });
-    if (!result?.stream) return null;
-    const parsed = await new Response(result.stream).json();
+    const url = await findBlobUrl(INDEX_PATHNAME);
+    if (!url) return null;
+    // Cache-bust so an updated index isn't masked by a stale CDN copy.
+    const res = await fetch(`${url}?t=${Date.now()}`);
+    if (!res.ok) return null;
+    const parsed = await res.json();
     return Array.isArray(parsed?.chunks) ? (parsed.chunks as Chunk[]) : null;
   } catch {
     return null;
