@@ -4,10 +4,12 @@ import type { Chunk } from "./state";
 const RESUME_PATHNAME = "resume.pdf";
 const INDEX_PATHNAME = "agent-index.json";
 
-// Vercel Blob is only available when a read/write token is configured.
-// In local dev (no token) callers fall back to the local filesystem.
+// Vercel Blob is available when either a static read/write token is set, or a
+// store id is present (the SDK then authenticates via the OIDC token Vercel
+// injects into functions at runtime). In local dev neither is set, so callers
+// fall back to the local filesystem.
 export function hasBlob() {
-  return !!process.env.BLOB_READ_WRITE_TOKEN;
+  return !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
 }
 
 async function findBlobUrl(pathname: string): Promise<string | null> {
