@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getChunks, hasChunks, setChunks } from "@/lib/agent/state";
 import { loadChunksFromDisk, saveChunksToDisk } from "@/lib/agent/storage";
 import { cosineSimilarity, embedWithMistral } from "@/lib/agent/embeddings";
+import { getResumeBlobUrl, loadIndexFromBlob } from "@/lib/agent/blob";
 
 export const runtime = "nodejs";
 
@@ -36,9 +37,18 @@ export async function POST(req: NextRequest) {
       /\b(link|download|pdf|send|share|get)\b/.test(q)
     ) {
       await new Promise((resolve) => setTimeout(resolve, 1000));
+      const resumeUrl = (await getResumeBlobUrl()) || "/resume.pdf";
       return NextResponse.json({
-        answer: "Here you go — [Download my resume](/resume.pdf).",
+        answer: `Here you go — [Download my resume](${resumeUrl}).`,
       });
+    }
+
+    // Load the index: in-memory cache → Vercel Blob → bundled local copy.
+    if (!hasChunks()) {
+      const fromBlob = await loadIndexFromBlob();
+      if (fromBlob && fromBlob.length) {
+        setChunks(fromBlob);
+      }
     }
 
     if (!hasChunks()) {

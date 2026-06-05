@@ -151,7 +151,7 @@ export default function HeroSection() {
             <span className="font-medium">Call</span>
           </a>
           <a
-            href="/resume.pdf"
+            href="/api/resume?download=1"
             download
             className="group flex items-center gap-2 rounded-xl border border-primary/30 bg-card/40 px-5 py-3 backdrop-blur-sm transition-all hover:scale-105 hover:border-primary hover:bg-primary/20 hover:shadow-lg hover:shadow-primary/30"
           >

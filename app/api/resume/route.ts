@@ -3,6 +3,13 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { rebuildIndex } from "@/lib/agent/indexer";
+import {
+  hasBlob,
+  uploadResumeToBlob,
+  saveIndexToBlob,
+  getResumeBlobUrl,
+} from "@/lib/agent/blob";
+import { saveChunksToDisk } from "@/lib/agent/storage";
 
 export const runtime = "nodejs";
 
@@ -128,11 +135,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await replaceResume(buffer);
+    // Persist the resume: Vercel Blob in production, local disk in dev.
+    let resumePath = "/resume.pdf";
+    if (hasBlob()) {
+      resumePath = await uploadResumeToBlob(buffer);
+    } else {
+      await replaceResume(buffer);
+    }
 
+    // Rebuild the agent index from the uploaded resume + profile.
     let indexedChunks: number | undefined;
     try {
-      const chunks = await rebuildIndex();
+      const chunks = await rebuildIndex({ resumeBuffer: buffer });
+      if (hasBlob()) {
+        await saveIndexToBlob(chunks);
+      } else {
+        await saveChunksToDisk(chunks);
+      }
       indexedChunks = chunks.length;
     } catch (err) {
       console.error("Agent index rebuild after resume upload failed:", err);
@@ -140,7 +159,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      path: "/resume.pdf",
+      path: resumePath,
       bytes: buffer.length,
       indexedChunks,
       updatedAt: new Date().toISOString(),
@@ -159,3 +178,17 @@ export async function POST(req: NextRequest) {
 }
 
 export const PUT = POST;
+
+// Stable URL for the latest resume: redirects to the Blob copy in production,
+// or the bundled /resume.pdf locally. Append ?download=1 to force a download.
+export async function GET(req: NextRequest) {
+  const wantsDownload = new URL(req.url).searchParams.has("download");
+  const blobUrl = await getResumeBlobUrl();
+
+  if (blobUrl) {
+    const target = wantsDownload ? `${blobUrl}?download=1` : blobUrl;
+    return NextResponse.redirect(target);
+  }
+
+  return NextResponse.redirect(new URL("/resume.pdf", req.url));
+}
