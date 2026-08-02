@@ -7,7 +7,7 @@ import GSAPProvider from "@/components/gsap-provider"
 export default function Home() {
   return (
     <GSAPProvider>
-      <main className="relative overflow-x-hidden">
+      <main className="relative overflow-x-clip">
         <HeroSection />
         <JourneySection />
         <SkillsSection />

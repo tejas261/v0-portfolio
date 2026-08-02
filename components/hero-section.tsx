@@ -11,6 +11,23 @@ declare global {
   }
 }
 
+const LINKS = [
+  {
+    label: "LinkedIn",
+    href: "https://linkedin.com/in/tejas26",
+    icon: Linkedin,
+    external: true,
+  },
+  {
+    label: "GitHub",
+    href: "https://github.com/tejas261",
+    icon: Github,
+    external: true,
+  },
+  { label: "Email", href: "mailto:tejasmt884@gmail.com", icon: Mail },
+  { label: "Resume", href: "/api/resume?download=1", icon: Download, download: true },
+];
+
 export default function HeroSection() {
   const sectionRef = useRef<HTMLDivElement>(null);
   const line1Ref = useRef<HTMLParagraphElement>(null);
@@ -28,48 +45,41 @@ export default function HeroSection() {
 
         gsap.fromTo(
           nameRef.current,
-          { opacity: 0, y: -50, scale: 0.8 },
-          {
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            duration: 1.2,
-            ease: "power3.out",
-          }
+          { opacity: 0, y: -40 },
+          { opacity: 1, y: 0, duration: 1.2, ease: "power3.out" }
         );
 
         const tl = gsap.timeline();
 
         tl.to(line1Ref.current, {
-          duration: 1.5,
+          duration: 1.2,
           text: "SDE 1 at Fynd,",
           ease: "none",
-          delay: 0.8,
+          delay: 0.7,
         })
           .to(line2Ref.current, {
-            duration: 2,
+            duration: 1.6,
             text: "crafting full-stack experiences with Next.js, TypeScript,",
             ease: "none",
-            delay: 0.3,
+            delay: 0.25,
           })
           .to(line3Ref.current, {
-            duration: 1.8,
+            duration: 1.2,
             text: "and modern web technologies.",
             ease: "none",
-            delay: 0.3,
+            delay: 0.25,
           });
 
         gsap.fromTo(
           linksRef.current?.children || [],
-          { opacity: 0, y: 30, scale: 0 },
+          { opacity: 0, y: 20 },
           {
             opacity: 1,
             y: 0,
-            scale: 1,
-            duration: 0.8,
-            stagger: 0.15,
-            delay: 4,
-            ease: "back.out(1.7)",
+            duration: 0.7,
+            stagger: 0.12,
+            delay: 2.4,
+            ease: "power3.out",
           }
         );
 
@@ -94,21 +104,40 @@ export default function HeroSection() {
     <section
       ref={sectionRef}
       className="section hero-section relative flex items-center overflow-hidden"
+      id="hello"
     >
       <div className="absolute inset-0 bg-linear-to-r from-background/95 via-background/70 to-transparent" />
-
       <div className="absolute inset-0 bg-background/40" />
 
-      <div className="relative z-10 max-w-2xl px-6 md:ml-16 lg:ml-24">
+      {/* Blueprint frame — mono labels + corner ticks */}
+      <div className="pointer-events-none absolute inset-0 z-10 hidden md:block">
+        <span className="journey-mono-label absolute left-[4.5%] top-8 text-muted-foreground">
+          01 — hello
+        </span>
+        <span className="journey-mono-label absolute right-[4.5%] top-8 text-muted-foreground">
+          Bengaluru, IN
+        </span>
+        <span className="journey-mono-label absolute left-[4.5%] top-14 text-[oklch(0.4_0_0)]">
+          portfolio · 2026
+        </span>
+        <span className="absolute left-[2%] top-[6%] text-white/25">+</span>
+        <span className="absolute right-[2%] top-[6%] text-white/25">+</span>
+        <span className="absolute bottom-[6%] left-[2%] text-white/25">+</span>
+        <span className="absolute bottom-[6%] right-[2%] text-white/25">+</span>
+      </div>
+
+      <div className="relative z-10 max-w-3xl px-6 md:px-[4.5%]">
         <h1
           ref={nameRef}
-          className="mb-8 font-sans text-7xl font-black tracking-tighter text-foreground drop-shadow-2xl md:text-9xl"
-          style={{
-            textShadow:
-              "0 0 40px rgba(101, 100, 255, 0.5), 0 0 80px rgba(101, 100, 255, 0.3)",
-          }}
+          className="mb-8 font-sans text-7xl font-black tracking-tighter text-foreground md:text-9xl"
         >
-          TEJAS M
+          TEJAS{" "}
+          <span
+            className="text-transparent"
+            style={{ WebkitTextStroke: "2px rgba(255, 255, 255, 0.75)" }}
+          >
+            M
+          </span>
         </h1>
 
         <div className="mb-12 space-y-2 text-lg leading-relaxed text-foreground md:text-xl">
@@ -117,52 +146,38 @@ export default function HeroSection() {
           <p ref={line3Ref} className="min-h-7" />
         </div>
 
-        <div ref={linksRef} className="flex flex-wrap items-center gap-4">
-          <a
-            href="https://linkedin.com/in/tejas26"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex items-center gap-2 rounded-xl border border-primary/30 bg-card/40 px-5 py-3 backdrop-blur-sm transition-all hover:scale-105 hover:border-primary hover:bg-primary/20 hover:shadow-lg hover:shadow-primary/30"
-          >
-            <Linkedin className="h-5 w-5 transition-transform group-hover:-rotate-12" />
-            <span className="font-medium">LinkedIn</span>
-          </a>
-          <a
-            href="https://github.com/tejas261"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex items-center gap-2 rounded-xl border border-primary/30 bg-card/40 px-5 py-3 backdrop-blur-sm transition-all hover:scale-105 hover:border-primary hover:bg-primary/20 hover:shadow-lg hover:shadow-primary/30"
-          >
-            <Github className="h-5 w-5 transition-transform group-hover:-rotate-12" />
-            <span className="font-medium">GitHub</span>
-          </a>
-          <a
-            href="mailto:tejasmt884@gmail.com"
-            className="group flex items-center gap-2 rounded-xl border border-primary/30 bg-card/40 px-5 py-3 backdrop-blur-sm transition-all hover:scale-105 hover:border-primary hover:bg-primary/20 hover:shadow-lg hover:shadow-primary/30"
-          >
-            <Mail className="h-5 w-5 transition-transform group-hover:rotate-12" />
-            <span className="font-medium">Email</span>
-          </a>
+        <div ref={linksRef} className="flex flex-wrap items-center gap-3">
+          {LINKS.map(({ label, href, icon: Icon, external, download }) => (
+            <a
+              key={label}
+              href={href}
+              {...(external
+                ? { target: "_blank", rel: "noopener noreferrer" }
+                : {})}
+              {...(download ? { download: true } : {})}
+              className="group flex items-center gap-2.5 rounded-full border border-border bg-card/40 px-5 py-2.5 font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground backdrop-blur-sm transition-colors hover:border-white hover:bg-white hover:text-black"
+            >
+              <Icon className="h-3.5 w-3.5" />
+              <span>{label}</span>
+            </a>
+          ))}
           <a
             href="tel:+917411545570"
-            className="group sm:flex md:hidden flex items-center gap-2 rounded-xl border border-primary/30 bg-card/40 px-5 py-3 backdrop-blur-sm transition-all hover:scale-105 hover:border-primary hover:bg-primary/20 hover:shadow-lg hover:shadow-primary/30"
+            className="group flex items-center gap-2.5 rounded-full border border-border bg-card/40 px-5 py-2.5 font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground backdrop-blur-sm transition-colors hover:border-white hover:bg-white hover:text-black md:hidden"
           >
-            <Phone className="h-5 w-5 transition-transform group-hover:rotate-12" />
-            <span className="font-medium">Call</span>
-          </a>
-          <a
-            href="/api/resume?download=1"
-            download
-            className="group flex items-center gap-2 rounded-xl border border-primary/30 bg-card/40 px-5 py-3 backdrop-blur-sm transition-all hover:scale-105 hover:border-primary hover:bg-primary/20 hover:shadow-lg hover:shadow-primary/30"
-          >
-            <Download className="h-5 w-5 transition-transform group-hover:rotate-12" />
-            <span className="font-medium">Resume</span>
+            <Phone className="h-3.5 w-3.5" />
+            <span>Call</span>
           </a>
         </div>
       </div>
 
-      <div className="pointer-events-none absolute -right-20 top-20 h-96 w-96 rounded-full bg-primary/20 blur-[100px]" />
-      <div className="pointer-events-none absolute -bottom-20 right-40 h-96 w-96 rounded-full bg-accent/20 blur-[100px]" />
+      {/* Scroll cue */}
+      <div className="absolute bottom-8 left-6 z-10 flex items-center gap-3 md:left-[4.5%]">
+        <span className="journey-mono-label text-muted-foreground">scroll</span>
+        <span className="relative block h-px w-16 overflow-hidden bg-white/15">
+          <span className="hero-scroll-dash absolute inset-y-0 left-0 w-6 bg-white/70" />
+        </span>
+      </div>
 
       <style jsx>{`
         .hero-section {
@@ -175,6 +190,22 @@ export default function HeroSection() {
             background-image: url("/hero-mobile.png");
             background-size: cover;
             background-position: center;
+          }
+        }
+        .hero-scroll-dash {
+          animation: hero-dash 2.2s ease-in-out infinite;
+        }
+        @keyframes hero-dash {
+          0% {
+            transform: translateX(-100%);
+          }
+          100% {
+            transform: translateX(400%);
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .hero-scroll-dash {
+            animation: none;
           }
         }
       `}</style>

@@ -4,8 +4,6 @@ import type React from "react";
 
 import { useEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -15,13 +13,19 @@ type ChatMessage = {
   ts: number;
 };
 
+const SUGGESTIONS = [
+  "What do you do at Fynd?",
+  "Walk me through your tech stack",
+  "Can I see your resume?",
+];
+
 const formatTime = (ts: number) =>
   new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 export default function ChatSection() {
-  const sectionRef = useRef<HTMLDivElement>(null);
-  const chatRef = useRef<HTMLDivElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
+  const [revealed, setRevealed] = useState(false);
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -34,46 +38,36 @@ export default function ChatSection() {
   const [isTyping, setIsTyping] = useState(false);
 
   useEffect(() => {
-    const checkGSAP = setInterval(() => {
-      if (window.gsap && window.ScrollTrigger) {
-        clearInterval(checkGSAP);
-        const gsap = window.gsap;
-
-        gsap.fromTo(
-          chatRef.current,
-          { opacity: 0, y: 100, scale: 0.9 },
-          {
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            duration: 1.2,
-            ease: "power3.out",
-            scrollTrigger: {
-              trigger: chatRef.current,
-              start: "top 80%",
-            },
-          }
-        );
-      }
-    }, 100);
-
-    return () => clearInterval(checkGSAP);
+    const frame = frameRef.current;
+    if (!frame) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setRevealed(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 }
+    );
+    observer.observe(frame);
+    return () => observer.disconnect();
   }, []);
 
+  // Scroll only the messages container — scrollIntoView would scroll the
+  // whole page toward this section on initial mount.
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    if (messages.length <= 1) return;
+    const container = messagesRef.current;
+    container?.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
+  }, [messages, isTyping]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!message.trim()) return;
+  const sendMessage = async (text: string) => {
+    const question = text.trim();
+    if (!question || isTyping) return;
 
-    const userMsg = message;
-
-    // Add user message
     setMessages((prev) => [
       ...prev,
-      { role: "user", content: userMsg, ts: Date.now() },
+      { role: "user", content: question, ts: Date.now() },
     ]);
     setMessage("");
     setIsTyping(true);
@@ -82,7 +76,7 @@ export default function ChatSection() {
       const res = await fetch("/api/agent/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: userMsg }),
+        body: JSON.stringify({ question }),
       });
 
       if (!res.ok) {
@@ -125,51 +119,69 @@ export default function ChatSection() {
     }
   };
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    sendMessage(message);
+  };
+
   return (
     <section
-      ref={sectionRef}
-      className="section relative min-h-screen bg-linear-to-b from-background to-secondary/30 px-6 py-20"
+      className="section relative flex flex-col justify-center px-6 py-24 md:px-[4.5%]"
+      id="connect"
     >
-      <div className="w-full max-w-7xl mx-auto">
-        <div className="mb-8 text-center">
-          <h2 className="font-sans text-5xl font-black tracking-tight text-foreground md:text-6xl">
-            Let's Connect
-          </h2>
-          <p className="mt-3 text-sm text-muted-foreground">
-            Ask me anything about my work, experience, or skills.
-          </p>
+      <div className="mb-12">
+        <div className="journey-section-head">
+          <span className="journey-section-index">04</span>
+          <div>
+            <h2 className="journey-section-title">Let's connect.</h2>
+            <p className="journey-section-intro">
+              This one talks back — an AI trained on my work. Ask it about my
+              experience, my stack, or grab my resume.
+            </p>
+          </div>
         </div>
+      </div>
 
-        <div ref={chatRef} className="relative">
-          {/* Messages area */}
-          <div className="relative z-10 h-[60vh] md:h-[65vh] space-y-6 overflow-y-auto p-4 sm:p-6 messages">
-            {messages.map((msg, index) => (
-              <div
-                key={index}
-                className={`flex items-start gap-4 ${
-                  msg.role === "user" ? "flex-row-reverse" : ""
-                }`}
-              >
-                {/* Avatar */}
-                <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold shadow-lg ${
-                    msg.role === "assistant"
-                      ? "bg-white text-black"
-                      : "bg-foreground text-background"
-                  }`}
-                >
-                  {msg.role === "assistant" ? "T" : "U"}
-                </div>
+      {/* Terminal frame */}
+      <div
+        ref={frameRef}
+        className={`mx-auto w-full max-w-6xl transition-all duration-700 ease-out motion-reduce:transition-none ${
+          revealed
+            ? "translate-y-0 opacity-100"
+            : "translate-y-6 opacity-0 motion-reduce:translate-y-0 motion-reduce:opacity-100"
+        }`}
+      >
+        <div className="overflow-hidden rounded-xl border border-border bg-card/60 backdrop-blur-sm">
+          {/* Title bar */}
+          <div className="flex items-center justify-between border-b border-border px-5 py-3">
+            <div className="flex items-center gap-3">
+              <span className="flex gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+                <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+                <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+              </span>
+              <span className="journey-mono-label !text-[11px] text-muted-foreground">
+                tejas@portfolio:~ — ask me anything
+              </span>
+            </div>
+            <span className="journey-mono-label flex items-center gap-2 !text-[11px] text-muted-foreground">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+              online
+            </span>
+          </div>
 
-                {/* Message bubble */}
-                <div
-                  className={`group relative max-w-[70%] rounded-2xl px-6 py-4 shadow-lg transition-all hover:scale-[1.01] ${
-                    msg.role === "assistant"
-                      ? "rounded-tl-none bg-white/10 text-foreground backdrop-blur-md ring-1 ring-white/10"
-                      : "rounded-tr-none bg-primary text-primary-foreground"
-                  }`}
-                >
-                  {msg.role === "assistant" ? (
+          {/* Messages */}
+          <div
+            ref={messagesRef}
+            className="hide-scrollbar h-[56vh] space-y-7 overflow-y-auto px-5 py-6 md:h-[62vh] md:px-8"
+          >
+            {messages.map((msg, index) =>
+              msg.role === "assistant" ? (
+                <div key={index} className="max-w-[85%]">
+                  <p className="journey-mono-label mb-2 !text-[10px] text-muted-foreground">
+                    Tejas · {formatTime(msg.ts)}
+                  </p>
+                  <div className="border-l border-white/20 pl-4">
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
                       components={{
@@ -177,103 +189,100 @@ export default function ChatSection() {
                           <a {...props} download />
                         ),
                       }}
-                      className="prose prose-invert prose-p:m-0 prose-pre:bg-black/30 prose-code:px-1 prose-code:py-0.5 prose-code:bg-black/20 prose-code:rounded"
+                      className="prose prose-invert prose-sm max-w-none prose-p:my-1 prose-pre:bg-black/40 prose-code:rounded prose-code:bg-black/30 prose-code:px-1 prose-code:py-0.5"
                     >
                       {msg.content}
                     </ReactMarkdown>
-                  ) : (
-                    <p className="text-sm leading-relaxed">{msg.content}</p>
-                  )}
-
-                  {/* Timestamp */}
-                  <span
-                    className={`mt-2 text-xs ${
-                      msg.role === "assistant"
-                        ? "text-muted-foreground"
-                        : "opacity-70"
-                    }`}
-                  >
-                    {formatTime(msg.ts)}
-                  </span>
-
-                  {/* Glow effect */}
-                  <div
-                    className={`absolute -inset-1 -z-10 rounded-2xl opacity-0 blur-xl transition-opacity group-hover:opacity-100 ${
-                      msg.role === "assistant" ? "bg-white/20" : "bg-white/30"
-                    }`}
-                  />
+                  </div>
                 </div>
-              </div>
-            ))}
+              ) : (
+                <div key={index} className="flex flex-col items-end">
+                  <p className="journey-mono-label mb-2 !text-[10px] text-muted-foreground">
+                    You · {formatTime(msg.ts)}
+                  </p>
+                  <div className="max-w-[85%] rounded-lg bg-white px-4 py-3 text-sm leading-relaxed text-black">
+                    {msg.content}
+                  </div>
+                </div>
+              )
+            )}
 
             {isTyping && (
-              <div className="flex items-start gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold shadow-lg bg-white text-black">
-                  T
-                </div>
-                <div className="group relative max-w-[70%] rounded-2xl px-6 py-4 shadow-lg transition-all rounded-tl-none bg-card/90 backdrop-blur-xl">
+              <div className="max-w-[85%]">
+                <p className="journey-mono-label mb-2 !text-[10px] text-muted-foreground">
+                  Tejas is typing
+                </p>
+                <div className="border-l border-white/20 pl-4">
                   <div className="typing text-foreground">
                     <span></span>
                     <span></span>
                     <span></span>
                   </div>
-                  <div className="absolute -inset-1 -z-10 rounded-2xl opacity-0 blur-xl transition-opacity group-hover:opacity-100 bg-white/20" />
                 </div>
               </div>
             )}
 
-            <div ref={messagesEndRef} />
           </div>
 
+          {/* Suggestions — shown until the first question is asked */}
+          {messages.length <= 1 && (
+            <div className="flex flex-wrap gap-2 border-t border-border px-5 py-3 md:px-8">
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className="journey-tag cursor-pointer transition-colors hover:border-white/60 hover:text-white"
+                  onClick={() => sendMessage(s)}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Input */}
           <form
             onSubmit={handleSubmit}
-            className="sticky bottom-0 z-10 mt-2 bg-background/60 px-2 py-4 backdrop-blur"
+            className="flex items-center gap-3 border-t border-border px-5 py-4 md:px-8"
           >
-            <div className="relative">
-              <Input
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder="Type your message..."
-                className="w-full rounded-full border-border/50 bg-background/70 px-6 py-6 pr-14 text-base backdrop-blur-sm transition-all focus:border-primary focus:ring-2 focus:ring-primary/30"
-              />
-              <Button
-                type="submit"
-                size="icon"
-                className="absolute right-1.5 top-1/2 h-11 w-11 -translate-y-1/2 rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105"
-              >
-                <Send className="h-5 w-5" />
-              </Button>
-            </div>
+            <span className="journey-mono-label !text-sm text-white">&gt;</span>
+            <input
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Type your message…"
+              className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            />
+            <button
+              type="submit"
+              aria-label="Send message"
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md bg-white text-black transition-transform hover:scale-105 disabled:opacity-40"
+              disabled={isTyping || !message.trim()}
+            >
+              <Send className="h-4 w-4" />
+            </button>
           </form>
-        </div>
-
-        {/* Footer */}
-        <div className="mt-8 text-center">
-          <p className="text-sm text-muted-foreground">
-            © {new Date().getFullYear()} Tejas M • Bengaluru
-          </p>
         </div>
       </div>
 
-      {/* Ambient glow effects */}
-      <div className="pointer-events-none absolute left-1/4 top-20 h-96 w-96 rounded-full bg-white/10 blur-[120px]" />
-      <div className="pointer-events-none absolute bottom-20 right-1/4 h-96 w-96 rounded-full bg-white/5 blur-[120px]" />
+      {/* Footer */}
+      <div className="mt-14 flex items-center justify-center gap-6">
+        <span className="hidden h-px w-24 bg-border sm:block" />
+        <p className="journey-mono-label !text-[11px] text-muted-foreground">
+          © {new Date().getFullYear()} Tejas M — Bengaluru
+        </p>
+        <span className="hidden h-px w-24 bg-border sm:block" />
+      </div>
+
       <style jsx>{`
-        .messages {
-          -ms-overflow-style: none; /* IE and Edge */
-          scrollbar-width: none; /* Firefox */
-        }
-        .messages::-webkit-scrollbar {
-          display: none; /* Chrome, Safari, Opera */
-        }
         .typing {
           display: flex;
           gap: 6px;
           align-items: center;
+          padding: 6px 0;
         }
         .typing span {
-          width: 8px;
-          height: 8px;
+          width: 7px;
+          height: 7px;
           border-radius: 9999px;
           background: currentColor;
           opacity: 0.3;
