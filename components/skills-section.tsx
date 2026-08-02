@@ -45,7 +45,20 @@ const skills: Skill[] = [
 export default function SkillsSection() {
   const gridRef = useRef<HTMLDivElement>(null);
   const [revealed, setRevealed] = useState(false);
-  const [activeCategory, setActiveCategory] = useState<Category | null>(null);
+  // hovered is transient; pinned persists after a click until toggled off
+  const [hovered, setHovered] = useState<Category | null>(null);
+  const [pinned, setPinned] = useState<Category | null>(null);
+  const activeCategory = hovered ?? pinned;
+
+  const handleCategoryClick = (category: Category) => {
+    const next = pinned === category ? null : category;
+    setPinned(next);
+    if (next) {
+      gridRef.current
+        ?.querySelector(`[data-category="${category}"]`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
 
   useEffect(() => {
     const grid = gridRef.current;
@@ -86,7 +99,7 @@ export default function SkillsSection() {
       <div className="mb-10 flex flex-wrap gap-x-7 gap-y-3">
         {CATEGORIES.map((category) => {
           const count = skills.filter((s) => s.category === category).length;
-          const isActive = activeCategory === category;
+          const isActive = activeCategory === category || pinned === category;
           return (
             <button
               key={category}
@@ -96,11 +109,9 @@ export default function SkillsSection() {
                   ? "border-white text-white"
                   : "border-transparent text-muted-foreground hover:text-white"
               }`}
-              onMouseEnter={() => setActiveCategory(category)}
-              onMouseLeave={() => setActiveCategory(null)}
-              onClick={() =>
-                setActiveCategory(isActive ? null : category)
-              }
+              onMouseEnter={() => setHovered(category)}
+              onMouseLeave={() => setHovered(null)}
+              onClick={() => handleCategoryClick(category)}
             >
               {category}{" "}
               <span className="text-[10px] opacity-60">
@@ -125,14 +136,15 @@ export default function SkillsSection() {
             <div
               key={skill.name}
               className="stack-tile-reveal"
+              data-category={skill.category}
               style={{ transitionDelay: `${index * 45}ms` }}
             >
             <div
               className={`stack-tile group flex aspect-[5/4] flex-col justify-between rounded-lg p-4 sm:aspect-[6/5] md:p-5 ${
                 dimmed ? "is-dimmed" : ""
               }`}
-              onMouseEnter={() => setActiveCategory(skill.category)}
-              onMouseLeave={() => setActiveCategory(null)}
+              onMouseEnter={() => setHovered(skill.category)}
+              onMouseLeave={() => setHovered(null)}
             >
               <div className="flex items-start justify-between">
                 <span className="stack-tile-num journey-mono-label !text-[11px] text-muted-foreground transition-colors">
