@@ -1,7 +1,8 @@
 import type React from "react";
 import type { Metadata } from "next";
 import { Syne } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
+import VisitorAnalytics from "@/components/visitor-analytics";
+import { storesRawIp, visitorTrackingEnabled } from "@/lib/visitors/config";
 import "./globals.css";
 
 const _syne = Syne({
@@ -31,7 +32,7 @@ export default function RootLayout({
     <html lang="en" className="dark">
       <body className={`font-sans antialiased ${_syne.className}`}>
         {children}
-        <Analytics />
+        <VisitorAnalytics enabled={visitorTrackingEnabled()} storeIp={storesRawIp()} />
       </body>
     </html>
   );
