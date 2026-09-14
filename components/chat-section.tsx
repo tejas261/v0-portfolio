@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { CHAT_UNAVAILABLE_MESSAGE } from "@/lib/agent/fallback";
 
 type ChatMessage = {
   role: "assistant" | "user";
@@ -77,45 +78,35 @@ export default function ChatSection() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question }),
+        signal: AbortSignal.timeout(30_000),
       });
 
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        const errText = data?.error || `Error ${res.status}`;
-        setIsTyping(false);
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: "assistant",
-            content: errText.includes("Index not built")
-              ? "The AI index isn't built yet. Please initialize it by calling POST /api/agent/build with your resume file paths or text."
-              : `Sorry, I ran into an issue: ${errText}`,
-            ts: Date.now(),
-          },
-        ]);
-        return;
+        throw new Error("Chat request unavailable");
       }
 
-      const data = (await res.json()) as { answer?: string };
-      setIsTyping(false);
+      const data = (await res.json()) as { answer?: unknown } | null;
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content: data.answer || "I couldn't generate an answer.",
+          content: typeof data?.answer === "string" && data.answer.trim()
+            ? data.answer
+            : CHAT_UNAVAILABLE_MESSAGE,
           ts: Date.now(),
         },
       ]);
-    } catch (error: any) {
-      setIsTyping(false);
+    } catch {
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content: `Network error: ${error?.message || "unknown"}`,
+          content: CHAT_UNAVAILABLE_MESSAGE,
           ts: Date.now(),
         },
       ]);
+    } finally {
+      setIsTyping(false);
     }
   };
 

@@ -5,7 +5,7 @@ import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { setChunks, type Chunk } from "@/lib/agent/state";
 import { readTextFromPath } from "@/lib/agent/text";
 import { saveChunksToDisk, getIndexPath } from "@/lib/agent/storage";
-import { embedWithMistral } from "@/lib/agent/embeddings";
+import { addOptionalEmbeddings } from "@/lib/agent/embeddings";
 
 export const runtime = "nodejs";
 
@@ -71,11 +71,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const embeddings = await embedWithMistral(allChunks.map((c) => c.text));
-    const chunks: Chunk[] = allChunks.map((c, i) => ({
-      ...c,
-      embedding: embeddings[i],
-    }));
+    const chunks = await addOptionalEmbeddings(allChunks);
 
     setChunks(chunks);
     await saveChunksToDisk(chunks);
@@ -84,7 +80,9 @@ export async function POST(req: NextRequest) {
       ok: true,
       chunks: chunks.length,
       storedAt: getIndexPath(),
-      embeddingModel: process.env.MISTRAL_EMBED_MODEL || "mistral-embed",
+      embeddingModel: chunks.some((chunk) => chunk.embedding)
+        ? process.env.MISTRAL_EMBED_MODEL || "mistral-embed"
+        : null,
     });
   } catch (err: any) {
     console.error("/api/agent/build error", err);

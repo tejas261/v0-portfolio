@@ -1,25 +1,34 @@
-export async function embedWithMistral(texts: string[]): Promise<number[][]> {
+import { requestMistral } from "./mistral";
+import type { Chunk } from "./state";
+
+export async function embedWithMistral(texts: string[], timeoutMs = 10_000): Promise<number[][]> {
   const apiKey = process.env.MISTRAL_API_KEY;
   if (!apiKey) throw new Error("Missing MISTRAL_API_KEY in environment");
   const model = process.env.MISTRAL_EMBED_MODEL || "mistral-embed";
-  const res = await fetch("https://api.mistral.ai/v1/embeddings", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({ model, input: texts }),
-  });
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Mistral Embeddings API error ${res.status}: ${errText}`);
-  }
-  const json: any = await res.json();
-  const vectors = json?.data?.map((d: any) => d.embedding);
-  if (!Array.isArray(vectors) || vectors.length !== texts.length) {
+  const json = (await requestMistral("embeddings", apiKey, { model, input: texts }, timeoutMs)) as {
+    data?: { index: number; embedding: number[] }[];
+  };
+  const entries = Array.isArray(json?.data)
+    ? [...json.data].sort((first, second) => first.index - second.index)
+    : [];
+  if (entries.length !== texts.length || entries.some((entry, index) =>
+    entry.index !== index || !Array.isArray(entry.embedding) ||
+    !entry.embedding.length || !entry.embedding.every(Number.isFinite) ||
+    entry.embedding.length !== entries[0].embedding.length
+  )) {
     throw new Error("Invalid embeddings response from Mistral");
   }
-  return vectors as number[][];
+  return entries.map((entry) => entry.embedding);
+}
+
+export async function addOptionalEmbeddings(chunks: Chunk[]): Promise<Chunk[]> {
+  try {
+    const embeddings = await embedWithMistral(chunks.map((chunk) => chunk.text));
+    return chunks.map((chunk, index) => ({ ...chunk, embedding: embeddings[index] }));
+  } catch {
+    console.warn("Embeddings unavailable; retaining keyword-searchable index");
+    return chunks;
+  }
 }
 
 export function cosineSimilarity(a: number[], b: number[]) {

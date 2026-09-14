@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { readTextFromPath, readPdfFromBuffer } from "./text";
-import { embedWithMistral } from "./embeddings";
+import { addOptionalEmbeddings } from "./embeddings";
 import { downloadResumeFromBlob } from "./blob";
 import { setChunks, type Chunk } from "./state";
 
@@ -67,8 +67,7 @@ export async function rebuildIndex(opts?: {
     }
   }
 
-  const embeddings = await embedWithMistral(baseChunks.map((c) => c.text));
-  const chunks = baseChunks.map((c, i) => ({ ...c, embedding: embeddings[i] }));
+  const chunks = await addOptionalEmbeddings(baseChunks);
 
   setChunks(chunks);
   return chunks;
