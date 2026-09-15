@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { Analytics } from "@vercel/analytics/next";
 import { collectionVersion } from "@/lib/visitors/types";
+import { recordVisitor } from "@/lib/visitors/client";
 
 type Choice = "enabled" | "disabled";
 
@@ -26,11 +27,12 @@ export default function VisitorAnalytics({ enabled, storeIp }: { enabled: boolea
   const [ready, setReady] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [privacySignal, setPrivacySignal] = useState(false);
-  const sent = useRef(new Set<string>());
   const allowed = useRef(false);
+  const canRecord = useRef(false);
   const version = collectionVersion(enabled && storeIp);
   const isAdmin = pathname.startsWith("/admin");
   allowed.current = ready && choice === "enabled" && !privacySignal && !isAdmin;
+  canRecord.current = allowed.current && enabled && pathname === "/";
 
   useEffect(() => {
     const optedOut = navigator.doNotTrack === "1"
@@ -50,19 +52,8 @@ export default function VisitorAnalytics({ enabled, storeIp }: { enabled: boolea
   useEffect(() => {
     if (!ready || !enabled || choice !== "enabled" || privacySignal || pathname !== "/") return;
     const visitKey = `portfolio:visit:${version}:${new Date().toISOString().slice(0, 10)}:${pathname}`;
-    if (sent.current.has(visitKey)) return;
-    try {
-      if (sessionStorage.getItem(visitKey)) return;
-      sessionStorage.setItem(visitKey, "1");
-    } catch {}
-    sent.current.add(visitKey);
-    void fetch("/api/visitors", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ path: pathname, referrer: document.referrer, collectionVersion: version }),
-      keepalive: true,
-      signal: AbortSignal.timeout(5000),
-    }).catch(() => {});
+    void recordVisitor({ key: visitKey, collectionVersion: version, referrer: document.referrer }, () => canRecord.current)
+      .catch(() => {});
   }, [choice, enabled, pathname, privacySignal, ready, version]);
 
   function choose(next: Choice) {

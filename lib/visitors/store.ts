@@ -25,7 +25,7 @@ const PURGE_EXPIRED = `
   WHERE visit_day < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - ($1::int - 1)
 `;
 
-export async function saveVisit(event: VisitorEvent): Promise<void> {
+export async function saveVisit(event: VisitorEvent): Promise<boolean> {
   const visit = storedEvent.parse(event);
   const date = visit.visitedAt.slice(0, 10);
   const dayNumber = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86400000);
@@ -35,7 +35,8 @@ export async function saveVisit(event: VisitorEvent): Promise<void> {
     await client.query("BEGIN; SET LOCAL statement_timeout = '4s'; SET LOCAL idle_in_transaction_session_timeout = '5s'");
     await client.query("SELECT pg_advisory_xact_lock(913704, $1::int)", [dayNumber]);
     await client.query(PURGE_EXPIRED, [RETENTION_DAYS]);
-    await client.query(`
+    const result = await client.query(`
+      WITH inserted AS (
       INSERT INTO portfolio_analytics.visitor_events (
         id, visited_at, visitor_id, ip, country, region, city, timezone,
         path, referrer, browser, os, device, language, consent_version
@@ -47,16 +48,21 @@ export async function saveVisit(event: VisitorEvent): Promise<void> {
         AND (SELECT count(*) FROM portfolio_analytics.visitor_events
              WHERE visitor_id = $3 AND visited_at >= CURRENT_TIMESTAMP - INTERVAL '5 minutes') < 5
       ON CONFLICT (id) DO NOTHING
+      RETURNING id
+      )
+      SELECT EXISTS (SELECT 1 FROM inserted)
+          OR EXISTS (SELECT 1 FROM portfolio_analytics.visitor_events WHERE id = $1::uuid) AS recorded
     `, [
       visit.id, visit.visitedAt, visit.visitorId, visit.ip, visit.country, visit.region,
       visit.city, visit.timezone, visit.path, visit.referrer, visit.browser, visit.os,
       visit.device, visit.language, visit.collectionVersion, date, DAILY_LIMIT,
     ]);
     await client.query("COMMIT");
-  } catch {
+    return result.rows[0]?.recorded === true;
+  } catch (error) {
     failed = true;
     await client.query("ROLLBACK").catch(() => {});
-    throw new Error("Visitor database write failed");
+    throw new Error("Visitor database write failed", { cause: error });
   } finally {
     client.release(failed);
   }

@@ -24,7 +24,7 @@ function referrerHost(value: unknown): string | null {
   }
 }
 
-export function collectVisit(request: Request, referrer: unknown): VisitorEvent | null {
+export function collectVisit(request: Request, referrer: unknown, eventId?: string): VisitorEvent | null {
   const agent = userAgent(request);
   if (agent.isBot) return null;
   const vercel = process.env.VERCEL === "1";
@@ -41,7 +41,7 @@ export function collectVisit(request: Request, referrer: unknown): VisitorEvent 
     .digest("hex");
   const geo = (name: string) => vercel ? headerText(request.headers, name) : null;
   return {
-    id: randomUUID(),
+    id: eventId || randomUUID(),
     visitedAt,
     visitorId,
     ip: storesRawIp() ? ip : null,

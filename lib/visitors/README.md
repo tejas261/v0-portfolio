@@ -82,6 +82,13 @@ export them before decommissioning that service.
 - The browser automatically sends at most one homepage visit per tab and UTC
   day unless opted out. These are recorded visits, not a complete user list.
 
+The browser marks a visit as confirmed only after the API acknowledges a
+committed database record. Network failures and transient HTTP errors get up
+to three attempts, with a 12-second timeout per request and short backoff.
+Retries reuse a pending event UUID stored in sessionStorage, so a lost response
+does not duplicate a committed visit. Failed attempts remain eligible on the
+next page load; legacy unconfirmed `1` markers no longer suppress collection.
+
 The pool is reused across warm invocations, limited to two connections per
 instance, and attached to Vercel's pool lifecycle support. Acquiring a connection
 times out after three seconds; write transactions set a four-second statement
@@ -92,6 +99,26 @@ discard unhealthy connections. Collection failures never block the portfolio.
 Use the pooled connection for runtime traffic and monitor the database plan's
 connection/storage/usage limits. Application limits are not a DDoS or billing
 guarantee.
+
+For Prisma pooled URLs, `sslmode=require` is normalized to `verify-full` unless
+libpq compatibility was explicitly requested. This preserves the driver's
+existing certificate verification and avoids its SSL-mode deprecation warning.
+
+## Troubleshooting missing visits
+
+- Inspect the browser Network request to `/api/visitors`. HTTP 200 with
+  `recorded: true` confirms persistence (including an already saved retry).
+- `recorded: false` includes a reason for skips such as `disabled`,
+  `privacy_preference`, `bot`, or `limit_or_date`. Invalid requests return
+  HTTP 400/403; unavailable storage returns HTTP 503 rather than a misleading
+  success. Collection errors do not display a visitor-facing dialog.
+- Database failures log a sanitized error code in Vercel function logs, never
+  connection strings, SQL, raw exception messages, or visitor data.
+- If no request is sent, check saved Privacy settings, browser Do Not Track /
+  Global Privacy Control, blockers, and whether this tab already has a confirmed
+  visit today. Admin pages and preview deployments are not collected.
+- Deploy the updated code before retesting production. Existing saved opt-outs
+  remain respected; enable analytics in Privacy settings if you opted out.
 
 ## Dashboard and direct analysis
 
