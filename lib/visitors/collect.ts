@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { userAgent } from "next/server";
 import { storesRawIp } from "./config";
-import { consentVersion, type VisitorEvent } from "./types";
+import { collectionVersion, type VisitorEvent } from "./types";
 
 function headerText(headers: Headers, name: string, limit = 100): string | null {
   const value = headers.get(name);
@@ -55,6 +55,6 @@ export function collectVisit(request: Request, referrer: unknown): VisitorEvent 
     os: agent.os.name || "Unknown",
     device: agent.device.type || "desktop",
     language: headerText(request.headers, "accept-language", 35)?.split(",")[0].split(";")[0] || null,
-    consentVersion: consentVersion(storesRawIp()),
+    collectionVersion: collectionVersion(storesRawIp()),
   };
 }

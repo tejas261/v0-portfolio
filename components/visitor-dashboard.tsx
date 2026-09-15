@@ -183,7 +183,7 @@ export default function VisitorDashboard() {
   const today = new Date().toISOString().slice(0, 10);
   const earliest = new Date(Date.parse(`${today}T00:00:00Z`) - (RETENTION_DAYS - 1) * 86400000).toISOString().slice(0, 10);
   const stats = [
-    { label: "Recorded visits", value: report?.summary.visits, detail: "Opted-in homepage visits", icon: Activity },
+    { label: "Recorded visits", value: report?.summary.visits, detail: "Recorded homepage visits", icon: Activity },
     { label: "Approx. visitors", value: report?.summary.approximateVisitors, detail: "Distinct daily network IDs", icon: Users },
     { label: "Countries", value: report?.summary.countries, detail: "Based on IP location", icon: Globe2 },
     { label: "Mobile & tablet", value: report?.summary.mobileVisits, detail: "Visits on smaller devices", icon: Smartphone },
@@ -258,7 +258,7 @@ export default function VisitorDashboard() {
                   <div className="flex h-44 items-end gap-1.5" role="img" aria-label={insights.hourly.map((hour) => `${hour.hour}:00 UTC: ${hour.visits} visits`).join("; ")}>
                     {insights.hourly.map((hour) => <div key={hour.hour} className="group relative flex h-full min-w-0 flex-1 items-end" title={`${hour.hour.toString().padStart(2, "0")}:00 UTC · ${hour.visits} visits`}><div className="w-full rounded-t bg-white/75 transition-colors group-hover:bg-white motion-reduce:transition-none" style={{ height: hour.visits ? `${Math.max(4, hour.visits / hourlyMax * 100)}%` : "2px", opacity: hour.visits ? 1 : 0.15 }} /><span className="pointer-events-none absolute inset-x-0 bottom-full hidden pb-1 text-center text-xs group-hover:block">{hour.visits}</span></div>)}
                   </div><div className="mt-3 flex justify-between font-mono text-[10px] text-muted-foreground"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
-                </> : <div className="flex h-44 flex-col items-center justify-center gap-3 text-center"><Activity className="size-7 text-muted-foreground" /><p className="text-sm font-medium">No visits recorded yet</p><p className="max-w-sm text-xs text-muted-foreground">Try another date, or accept analytics on your portfolio to record your first visit.</p></div>}
+                </> : <div className="flex h-44 flex-col items-center justify-center gap-3 text-center"><Activity className="size-7 text-muted-foreground" /><p className="text-sm font-medium">No visits recorded yet</p><p className="max-w-sm text-xs text-muted-foreground">Try another date, or open your portfolio to record a visit when analytics is enabled.</p></div>}
               </CardContent></Card>
               <div className="grid gap-6 md:grid-cols-2">
                 {[
@@ -291,7 +291,7 @@ export default function VisitorDashboard() {
           </Tabs>
 
           <div className="flex flex-col justify-between gap-4 border-t border-border pt-5 sm:flex-row sm:items-center">
-            <p className="flex max-w-2xl items-start gap-2 text-xs leading-relaxed text-muted-foreground"><Info className="mt-0.5 size-3.5 shrink-0" />Opt-in visits only. Limited to 1,000 records/day with a 30-day reporting window and daily cleanup. Shared IPs and VPNs affect visitor counts; these are not identified people.</p>
+            <p className="flex max-w-2xl items-start gap-2 text-xs leading-relaxed text-muted-foreground"><Info className="mt-0.5 size-3.5 shrink-0" />Visits with analytics enabled. Limited to 1,000 records/day with a 30-day reporting window and daily cleanup. Shared IPs and VPNs affect visitor counts; these are not identified people.</p>
             <Button variant="ghost" size="sm" className="shrink-0 text-red-300 hover:bg-red-400/10 hover:text-red-200" disabled={!report?.events.length || Boolean(busy)} onClick={() => setConfirmDelete(true)}><Trash2 /> Delete this day</Button>
           </div>
         </div>

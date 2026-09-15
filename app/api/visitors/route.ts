@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { collectVisit } from "@/lib/visitors/collect";
 import { storageConfigured, storesRawIp, visitorTrackingEnabled } from "@/lib/visitors/config";
 import { saveVisit } from "@/lib/visitors/store";
-import { consentVersion } from "@/lib/visitors/types";
+import { collectionVersion } from "@/lib/visitors/types";
 
 export const runtime = "nodejs";
 
@@ -40,8 +40,8 @@ export async function POST(request: Request) {
   if (!request.headers.get("content-type")?.startsWith("application/json")) return ignored();
   if (Number(request.headers.get("content-length")) > 4096) return ignored();
   try {
-    const body = await readBody(request) as { consent?: string; path?: string; referrer?: unknown } | null;
-    if (body?.consent !== consentVersion(storesRawIp()) || body?.path !== "/") return ignored();
+    const body = await readBody(request) as { collectionVersion?: string; path?: string; referrer?: unknown } | null;
+    if (body?.collectionVersion !== collectionVersion(storesRawIp()) || body?.path !== "/") return ignored();
     const event = collectVisit(request, body.referrer);
     if (event) await saveVisit(event);
   } catch {

@@ -13,7 +13,7 @@ export type VisitorEvent = {
   os: string;
   device: string;
   language: string | null;
-  consentVersion: string;
+  collectionVersion: string;
 };
 
 export type VisitorReport = {
@@ -31,6 +31,6 @@ export type VisitorReport = {
 export const RETENTION_DAYS = 30;
 export const DAILY_LIMIT = 1000;
 
-export function consentVersion(storeIp: boolean): string {
-  return storeIp ? "visitors-v1-raw-ip" : "visitors-v1-hashed-ip";
+export function collectionVersion(storeIp: boolean): string {
+  return storeIp ? "visitors-v2-auto-raw-ip" : "visitors-v2-auto-hashed-ip";
 }

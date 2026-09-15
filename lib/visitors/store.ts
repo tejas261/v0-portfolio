@@ -17,7 +17,7 @@ const storedEvent = z.object({
   os: z.string(),
   device: z.string(),
   language: z.string().nullable(),
-  consentVersion: z.string(),
+  collectionVersion: z.string(),
 });
 
 const PURGE_EXPIRED = `
@@ -50,7 +50,7 @@ export async function saveVisit(event: VisitorEvent): Promise<void> {
     `, [
       visit.id, visit.visitedAt, visit.visitorId, visit.ip, visit.country, visit.region,
       visit.city, visit.timezone, visit.path, visit.referrer, visit.browser, visit.os,
-      visit.device, visit.language, visit.consentVersion, date, DAILY_LIMIT,
+      visit.device, visit.language, visit.collectionVersion, date, DAILY_LIMIT,
     ]);
     await client.query("COMMIT");
   } catch {
@@ -66,7 +66,7 @@ export async function getVisits(date: string): Promise<VisitorEvent[]> {
   const result = await getVisitorDatabase().query(`
     SELECT id::text, visited_at AS "visitedAt", visitor_id AS "visitorId",
            host(ip) AS ip, country, region, city, timezone, path, referrer,
-           browser, os, device, language, consent_version AS "consentVersion"
+           browser, os, device, language, consent_version AS "collectionVersion"
     FROM portfolio_analytics.visitor_events
     WHERE visit_day = $1::date
       AND visit_day >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - ($2::int - 1)

@@ -2,8 +2,10 @@
 
 Visitor records use PostgreSQL through the server-side `DB_URL` connection
 string. Prisma Postgres is the database provider; the implementation uses the
-`pg` driver, not Prisma ORM. The dashboard, username/password login, opt-in
-consent, optional raw-IP setting, and JSON exports are unchanged.
+`pg` driver, not Prisma ORM. Analytics starts automatically without an initial
+dialog, while the footer settings, saved opt-outs, and browser privacy signals
+remain available. The dashboard, login, optional raw-IP setting, and JSON
+exports are unchanged.
 
 ## Database setup
 
@@ -48,7 +50,7 @@ free of colons. Do not reuse database/API credentials as an admin password.
 
 Local settings can live in ignored `.env.local`, which takes precedence over
 `.env`. Local files do not update Vercel's environment variables. The enabled
-flag and full-IP consent notice are embedded in the layout at build time;
+flag and full-IP privacy notice are embedded in the layout at build time;
 redeploy when changing those settings. Run the migration for each target
 database before deploying code that uses it; builds do not modify the database.
 
@@ -77,8 +79,8 @@ export them before decommissioning that service.
   in a rolling five-minute window. A transaction-scoped PostgreSQL advisory
   lock serializes each day's inserts, preserving these limits across concurrent
   function instances. Duplicate event IDs are ignored.
-- The browser sends at most one homepage visit per tab and UTC day after
-  consent. These are sampled, opted-in visits, not a complete user list.
+- The browser automatically sends at most one homepage visit per tab and UTC
+  day unless opted out. These are recorded visits, not a complete user list.
 
 The pool is reused across warm invocations, limited to two connections per
 instance, and attached to Vercel's pool lifecycle support. Acquiring a connection
@@ -111,16 +113,27 @@ ORDER BY visit_day DESC, visits DESC;
 
 ## Privacy and authentication
 
-Both the existing Vercel Web Analytics component and this custom collector wait
-for opt-in. Do Not Track / Global Privacy Control disables them. Preferences
-can be changed in the footer. Moving to full-IP storage requires fresh consent.
+Both the existing Vercel Web Analytics component and the configured custom
+collector start by default without an initial dialog. The settings panel opens
+only when a visitor selects “Privacy settings”. Do Not Track / Global Privacy
+Control disables tracking. Explicit preferences use the stable
+`portfolio:analytics-preference` key; opt-outs saved by the earlier consent
+dialog are honored unless the visitor explicitly enables analytics again.
+Opt-outs also persist across changes to raw-IP mode. No acceptance preference
+is written merely because automatic collection starts.
+
+New events use a `visitors-v2-auto-*` collection policy version. The API/export
+field is `collectionVersion`; the database retains its existing
+`consent_version` column for compatibility with older records. This marker
+describes collection behavior, not evidence of consent. No schema migration
+or changes to existing records are needed.
 
 The custom log records time, homepage path, a daily secret-keyed IP hash,
 approximate location, browser/OS families, device category, language, referrer
-hostname, and consent version. Raw IP storage is off by default. No GPS, full
+hostname, and collection policy version. Raw IP storage is off by default. No GPS, full
 user-agent, query strings, chat text, names, email addresses, or cross-site IDs
 are stored. Hashing is pseudonymization, not a guarantee of anonymity. Shared
-IPs, VPNs, consent, and blockers affect the counts. Review `/privacy` and your
+IPs, VPNs, privacy preferences, and blockers affect the counts. Review `/privacy` and your
 obligations before enabling collection; this is not legal-compliance advice.
 
 Login, reads, and deletions check HTTP Basic username/password credentials on
