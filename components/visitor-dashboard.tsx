@@ -199,6 +199,9 @@ export default function VisitorDashboard() {
           </Link>
           <div className="flex items-center gap-3">
             <Badge variant="outline" className="hidden gap-1.5 px-3 py-1.5 sm:inline-flex"><ShieldCheck className="size-3" /> Private workspace</Badge>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/admin/resume"><ArrowUpRight /> Resume manager</Link>
+            </Button>
             {unlocked && <Button variant="ghost" size="sm" onClick={lock}><LockKeyhole /> Lock</Button>}
           </div>
         </div>
