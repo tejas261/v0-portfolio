@@ -136,7 +136,7 @@ export default function HeroSection() {
             className="text-transparent"
             style={{ WebkitTextStroke: "2px rgba(255, 255, 255, 0.75)" }}
           >
-            M
+            MAHADEV
           </span>
         </h1>
 
