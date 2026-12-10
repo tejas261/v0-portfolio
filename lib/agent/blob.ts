@@ -39,6 +39,20 @@ export async function getResumeBlobUrl(): Promise<string | null> {
   }
 }
 
+export async function getResumeFromBlob(): Promise<Buffer | null> {
+  if (!hasBlob()) return null;
+
+  const url = await findBlobUrl(RESUME_PATHNAME);
+  if (!url) return null;
+
+  const response = await fetch(`${url}?t=${Date.now()}`, { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error(`Failed to fetch resume from Blob (${response.status})`);
+  }
+
+  return Buffer.from(await response.arrayBuffer());
+}
+
 export async function downloadResumeFromBlob(): Promise<Buffer | null> {
   const url = await getResumeBlobUrl();
   if (!url) return null;

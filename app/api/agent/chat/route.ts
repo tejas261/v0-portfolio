@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getChunks, hasChunks, setChunks } from "@/lib/agent/state";
 import { loadChunksFromDisk } from "@/lib/agent/storage";
 import { cosineSimilarity, embedWithMistral } from "@/lib/agent/embeddings";
-import { getResumeBlobUrl, loadIndexFromBlob } from "@/lib/agent/blob";
+import { loadIndexFromBlob } from "@/lib/agent/blob";
 import { completeWithMistral } from "@/lib/agent/mistral";
 import { CHAT_UNAVAILABLE_MESSAGE, portfolioFallback, scoreChunkKeyword } from "@/lib/agent/fallback";
 
@@ -24,9 +24,8 @@ export async function POST(req: NextRequest) {
       /\b(resume|cv)\b/.test(q) &&
       /\b(link|download|pdf|send|share|get)\b/.test(q)
     ) {
-      const resumeUrl = (await getResumeBlobUrl()) || "/resume.pdf";
       return NextResponse.json({
-        answer: `Here you go — [Download my resume](${resumeUrl}).`,
+        answer: "Here you go — [Download my resume](/api/resume?download=1).",
       });
     }
 

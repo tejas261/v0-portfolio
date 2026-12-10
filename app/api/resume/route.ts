@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-import { getResumeBlobUrl } from "@/lib/agent/blob";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { getResumeFromBlob, hasBlob } from "@/lib/agent/blob";
 import {
   readUploadedResume,
   updateResume,
@@ -61,16 +63,42 @@ export async function POST(req: NextRequest) {
 
 export const PUT = POST;
 
-// Stable URL for the latest resume: redirects to the Blob copy in production,
-// or the bundled /resume.pdf locally. Append ?download=1 to force a download.
+// Preview and download both serve bytes from the same configured source.
 export async function GET(req: NextRequest) {
   const wantsDownload = new URL(req.url).searchParams.has("download");
-  const blobUrl = await getResumeBlobUrl();
+  let resume: Buffer | null;
 
-  if (blobUrl) {
-    const target = wantsDownload ? `${blobUrl}?download=1` : blobUrl;
-    return NextResponse.redirect(target);
+  if (hasBlob()) {
+    resume = await getResumeFromBlob();
+    if (!resume) {
+      return NextResponse.json(
+        { error: "Resume not found in Blob storage" },
+        { status: 404 }
+      );
+    }
+  } else {
+    try {
+      resume = await readFile(path.join(process.cwd(), "public", "resume.pdf"));
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ENOENT"
+      ) {
+        return NextResponse.json({ error: "Resume not found" }, { status: 404 });
+      }
+      throw error;
+    }
   }
 
-  return NextResponse.redirect(new URL("/resume.pdf", req.url));
+  return new Response(new Uint8Array(resume), {
+    headers: {
+      "Cache-Control": "private, no-store",
+      "Content-Disposition": wantsDownload
+        ? 'attachment; filename="tejas_resume.pdf"'
+        : 'inline; filename="tejas_resume.pdf"',
+      "Content-Type": "application/pdf",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }

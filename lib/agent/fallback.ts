@@ -1,5 +1,5 @@
 export const CHAT_UNAVAILABLE_MESSAGE =
-  "Live chat is temporarily unavailable. Please try again shortly, or [view my resume](/resume.pdf) to learn about my work and experience.";
+  "Live chat is temporarily unavailable. Please try again shortly, or [view my resume](/api/resume) to learn about my work and experience.";
 
 const STOP_WORDS = new Set(
   "a an and are as at be can could do does for from get have how i in is it me my of on or please tell that the their them there these they this to walk through what when where which who with would you your".split(" ")
@@ -25,5 +25,5 @@ export function portfolioFallback(question: string, chunks: { text: string }[]):
   const unique = [...new Set(excerpts.map((excerpt) => excerpt.text))].slice(0, 3);
   if (!unique.length) return CHAT_UNAVAILABLE_MESSAGE;
   const quotes = unique.map((text) => `> ${text.length > 400 ? `${text.slice(0, 400)}…` : text}`);
-  return `Live chat is temporarily unavailable, but here are relevant excerpts from my portfolio:\n\n${quotes.join("\n\n")}\n\n[View my resume](/resume.pdf)`;
+  return `Live chat is temporarily unavailable, but here are relevant excerpts from my portfolio:\n\n${quotes.join("\n\n")}\n\n[View my resume](/api/resume)`;
 }
